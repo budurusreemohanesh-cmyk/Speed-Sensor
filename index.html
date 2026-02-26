@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IoT Speed Monitoring System</title>
+  <meta name="description" content="Enterprise-grade real-time IoT speed monitoring dashboard" />
+  <meta name="theme-color" content="#f4f6f8" />
+
+  <!-- Preconnect for performance -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+
+  <!-- Premium Typography: Instrument Sans + JetBrains Mono -->
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js" defer></script>
+
+  <!-- GSAP + ScrollTrigger -->
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js" defer></script>
+
+  <!-- Lenis Smooth Scroll -->
+  <script src="https://cdn.jsdelivr.net/npm/@studio-freight/lenis@1.0.34/dist/lenis.min.js" defer></script>
+
+  <!-- Styles -->
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- ═══════════════════════════════════════════
+       NAVIGATION BAR
+  ═══════════════════════════════════════════ -->
+  <nav class="navbar" id="navbar" role="navigation" aria-label="Main navigation">
+    <div class="navbar__inner container">
+
+      <div class="navbar__brand">
+        <!-- SVG Icon -->
+        <svg class="navbar__icon" width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <circle cx="12" cy="12" r="3" fill="var(--accent-primary)"/>
+          <path d="M12 2v3M12 19v3M2 12h3M19 12h3" stroke="var(--accent-primary)" stroke-width="2" stroke-linecap="round"/>
+          <path d="M5.64 5.64l2.12 2.12M16.24 16.24l2.12 2.12M5.64 18.36l2.12-2.12M16.24 7.76l2.12-2.12" stroke="var(--accent-primary)" stroke-width="1.5" stroke-linecap="round" opacity="0.6"/>
+        </svg>
+        <div class="navbar__title-group">
+          <span class="navbar__title">IoT Speed Monitor</span>
+          <span class="navbar__subtitle">ESP32 · Google Sheets</span>
+        </div>
+      </div>
+
+      <div class="navbar__meta">
+        <div class="status-badge" id="navStatusBadge" aria-live="polite">
+          <span class="status-badge__dot" id="navStatusDot"></span>
+          <span class="status-badge__label" id="navStatusLabel">Connecting…</span>
+        </div>
+        <div class="navbar__divider" aria-hidden="true"></div>
+        <div class="navbar__timestamp">
+          <span class="navbar__timestamp-label">Updated</span>
+          <span class="navbar__timestamp-value" id="navLastUpdated">—</span>
+        </div>
+      </div>
+
+    </div>
+  </nav>
+
+  <!-- ═══════════════════════════════════════════
+       MAIN CONTENT
+  ═══════════════════════════════════════════ -->
+  <main class="main-content" id="main">
+    <div class="container">
+
+      <!-- ── TOP STATS ROW ───────────────────── -->
+      <section class="stats-row" aria-label="Live statistics">
+
+        <!-- Live Speed Card (Primary) -->
+        <article class="card card--primary card--speed" id="speedCard" aria-label="Current speed">
+          <div class="card__header">
+            <span class="card__label">Current Speed</span>
+            <span class="card__badge card__badge--live" id="liveBadge">
+              <span class="pulse-ring" aria-hidden="true"></span>
+              LIVE
+            </span>
+          </div>
+          <div class="card__body card__body--speed">
+            <div class="speed-display">
+              <span class="speed-display__value" id="speedValue">—</span>
+              <span class="speed-display__unit">m/s</span>
+            </div>
+
+            <!-- 🚗 Dynamic Speed Visualizer -->
+            <div class="speed-visualizer" id="speedVisualizer" aria-hidden="true">
+              <div class="track">
+                <div class="track__pole track__pole--start"></div>
+                <div class="track__line"></div>
+                <!-- The moving vehicle container -->
+                <div class="track__vehicle-wrap" id="vehicleWrap">
+                  <div class="track__vehicle-icon" id="vehicleIcon">🚙</div>
+                  <div class="track__speed-badge" id="vehicleSpeedBadge">Slow</div>
+                </div>
+                <div class="track__pole track__pole--end"></div>
+              </div>
+            </div>
+
+            <!-- Skeleton loader -->
+            <div class="skeleton skeleton--speed" id="speedSkeleton" aria-hidden="true">
+              <div class="skeleton__bar skeleton__bar--lg"></div>
+            </div>
+          </div>
+          <div class="card__footer">
+            <span class="card__meta" id="speedMeta">Awaiting data…</span>
+          </div>
+        </article>
+
+        <!-- Device Status Card -->
+        <article class="card card--status" id="statusCard" aria-label="Device status">
+          <div class="card__header">
+            <span class="card__label">Device Status</span>
+          </div>
+          <div class="card__body">
+            <div class="device-status" id="deviceStatusDisplay">
+              <div class="device-status__indicator" id="deviceStatusIndicator">
+                <span class="device-status__dot" id="deviceStatusDot"></span>
+              </div>
+              <span class="device-status__text" id="deviceStatusText">Connecting</span>
+            </div>
+            <div class="skeleton skeleton--status" id="statusSkeleton" aria-hidden="true">
+              <div class="skeleton__bar skeleton__bar--md"></div>
+              <div class="skeleton__bar skeleton__bar--sm"></div>
+            </div>
+          </div>
+          <div class="card__footer">
+            <div class="device-meta">
+              <div class="device-meta__item">
+                <span class="device-meta__key">Controller</span>
+                <span class="device-meta__val">ESP32</span>
+              </div>
+              <div class="device-meta__item">
+                <span class="device-meta__key">Protocol</span>
+                <span class="device-meta__val">Google Sheets API</span>
+              </div>
+              <div class="device-meta__item">
+                <span class="device-meta__key">Refresh</span>
+                <span class="device-meta__val">5s interval</span>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- Stats Summary Card -->
+        <article class="card card--stats" id="statsCard" aria-label="Speed statistics">
+          <div class="card__header">
+            <span class="card__label">Session Stats</span>
+          </div>
+          <div class="card__body">
+            <div class="stat-grid">
+              <div class="stat-item">
+                <span class="stat-item__label">Max</span>
+                <span class="stat-item__value" id="statMax">—</span>
+                <span class="stat-item__unit">m/s</span>
+              </div>
+              <div class="stat-item">
+                <span class="stat-item__label">Min</span>
+                <span class="stat-item__value" id="statMin">—</span>
+                <span class="stat-item__unit">m/s</span>
+              </div>
+              <div class="stat-item">
+                <span class="stat-item__label">Avg</span>
+                <span class="stat-item__value" id="statAvg">—</span>
+                <span class="stat-item__unit">m/s</span>
+              </div>
+              <div class="stat-item">
+                <span class="stat-item__label">Readings</span>
+                <span class="stat-item__value" id="statCount">0</span>
+                <span class="stat-item__unit">total</span>
+              </div>
+            </div>
+          </div>
+          <div class="card__footer">
+            <div class="progress-bar" aria-label="Speed range indicator">
+              <div class="progress-bar__track">
+                <div class="progress-bar__fill" id="speedProgress"></div>
+              </div>
+              <div class="progress-bar__labels">
+                <span>0 m/s</span>
+                <span id="progressMax">—</span>
+              </div>
+            </div>
+          </div>
+        </article>
+
+      </section>
+
+      <!-- ── CHART SECTION ───────────────────── -->
+      <section class="chart-section" aria-label="Speed chart">
+        <article class="card card--chart" id="chartCard">
+          <div class="card__header card__header--chart">
+            <div>
+              <span class="card__label">Speed History</span>
+              <span class="card__sublabel">Last 50 readings — real-time</span>
+            </div>
+            <div class="chart-controls">
+              <button class="chart-btn chart-btn--active" data-range="50" aria-pressed="true">50</button>
+              <button class="chart-btn" data-range="100" aria-pressed="false">100</button>
+              <button class="chart-btn" data-range="all" aria-pressed="false">All</button>
+            </div>
+          </div>
+          <div class="card__body card__body--chart">
+            <!-- Skeleton -->
+            <div class="skeleton skeleton--chart" id="chartSkeleton" aria-hidden="true">
+              <div class="skeleton__chart-bars">
+                <div class="skeleton__bar" style="height:45%"></div>
+                <div class="skeleton__bar" style="height:70%"></div>
+                <div class="skeleton__bar" style="height:55%"></div>
+                <div class="skeleton__bar" style="height:85%"></div>
+                <div class="skeleton__bar" style="height:60%"></div>
+                <div class="skeleton__bar" style="height:75%"></div>
+                <div class="skeleton__bar" style="height:40%"></div>
+                <div class="skeleton__bar" style="height:90%"></div>
+              </div>
+            </div>
+            <canvas id="speedChart" aria-label="Speed over time line chart" role="img"></canvas>
+          </div>
+        </article>
+      </section>
+
+      <!-- ── DATA TABLE SECTION ─────────────── -->
+      <section class="table-section" aria-label="Historical data table">
+        <article class="card card--table" id="tableCard">
+          <div class="card__header card__header--table">
+            <div>
+              <span class="card__label">Data Log</span>
+              <span class="card__sublabel" id="tableCount">0 records loaded</span>
+            </div>
+            <button class="export-btn" id="exportBtn" aria-label="Export data as CSV">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              Export CSV
+            </button>
+          </div>
+          <div class="card__body card__body--table">
+            <!-- Skeleton table -->
+            <div class="skeleton skeleton--table" id="tableSkeleton" aria-hidden="true">
+              <div class="skeleton__row skeleton__row--header">
+                <div class="skeleton__bar skeleton__bar--md"></div>
+                <div class="skeleton__bar skeleton__bar--md"></div>
+                <div class="skeleton__bar skeleton__bar--sm"></div>
+              </div>
+              <div class="skeleton__row" style="--delay:0.1s"><div class="skeleton__bar skeleton__bar--lg"></div></div>
+              <div class="skeleton__row" style="--delay:0.2s"><div class="skeleton__bar skeleton__bar--lg"></div></div>
+              <div class="skeleton__row" style="--delay:0.3s"><div class="skeleton__bar skeleton__bar--lg"></div></div>
+              <div class="skeleton__row" style="--delay:0.4s"><div class="skeleton__bar skeleton__bar--lg"></div></div>
+              <div class="skeleton__row" style="--delay:0.5s"><div class="skeleton__bar skeleton__bar--lg"></div></div>
+            </div>
+
+            <div class="table-wrapper" id="tableWrapper">
+              <table class="data-table" id="dataTable" aria-label="Speed sensor readings log">
+                <thead>
+                  <tr>
+                    <th scope="col" class="data-table__th" data-sort="index">#</th>
+                    <th scope="col" class="data-table__th" data-sort="date">Date</th>
+                    <th scope="col" class="data-table__th" data-sort="time">Time</th>
+                    <th scope="col" class="data-table__th data-table__th--accent" data-sort="speed">Speed (m/s)</th>
+                    <th scope="col" class="data-table__th">Trend</th>
+                  </tr>
+                </thead>
+                <tbody id="tableBody">
+                  <!-- Rows injected by JS -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <!-- ── ERROR TOAST ───────────────────── -->
+      <div class="toast" id="errorToast" role="alert" aria-live="assertive" aria-atomic="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2"/>
+          <path d="M12 8v4M12 16h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <span class="toast__message" id="toastMessage">Network error</span>
+        <button class="toast__close" id="toastClose" aria-label="Dismiss notification">✕</button>
+      </div>
+
+    </div><!-- /container -->
+  </main>
+
+  <!-- ═══════════════════════════════════════════
+       FOOTER
+  ═══════════════════════════════════════════ -->
+  <footer class="footer" role="contentinfo">
+    <div class="container footer__inner">
+      <span class="footer__copy">IoT Speed Monitoring System — ESP32 × Google Sheets</span>
+      <span class="footer__build">Build v1.0.0</span>
+    </div>
+  </footer>
+
+  <!-- Scripts deferred for performance -->
+  <script src="script.js" defer></script>
+
+</body>
+</html>
